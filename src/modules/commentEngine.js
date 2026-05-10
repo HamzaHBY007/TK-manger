@@ -204,10 +204,32 @@ async function postComment(options) {
     };
   } catch (error) {
     logger.error('CommentEngine', `Comment posting failed: ${error.message}`);
+
+    // Classify the error for clearer job log messages
+    let friendlyMessage = error.message;
+    let errorCode = 'EXCEPTION';
+
+    if (error.message.includes('ERR_TIMED_OUT') || error.message.includes('ERR_CONNECTION_TIMED_OUT')) {
+      friendlyMessage = 'Proxy connection timed out — check proxy is online and not blocked';
+      errorCode = 'PROXY_TIMEOUT';
+    } else if (error.message.includes('ERR_PROXY_CONNECTION_FAILED') || error.message.includes('ERR_TUNNEL_CONNECTION_FAILED')) {
+      friendlyMessage = 'Proxy connection failed — verify proxy credentials and host:port';
+      errorCode = 'PROXY_FAILED';
+    } else if (error.message.includes('ERR_CONNECTION_REFUSED')) {
+      friendlyMessage = 'Connection refused by proxy — proxy server may be down';
+      errorCode = 'PROXY_REFUSED';
+    } else if (error.message.includes('ERR_NAME_NOT_RESOLVED')) {
+      friendlyMessage = 'DNS resolution failed — check proxy hostname';
+      errorCode = 'DNS_FAILED';
+    } else if (error.message.includes('browserType.launch')) {
+      friendlyMessage = 'Browser failed to launch — missing system dependencies (run: npx playwright install-deps chromium)';
+      errorCode = 'BROWSER_LAUNCH_FAILED';
+    }
+
     return {
       success: false,
-      message: error.message,
-      error: 'EXCEPTION'
+      message: friendlyMessage,
+      error: errorCode
     };
   } finally {
     if (browser) {
