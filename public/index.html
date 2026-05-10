@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TikTok Auto Commenter - Dashboard</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f0f0f;color:#e0e0e0;min-height:100vh}
+.header{background:#1a1a2e;padding:16px 24px;border-bottom:1px solid #333;display:flex;align-items:center;gap:12px}
+.header h1{font-size:20px;color:#fff}
+.header .badge{background:#fe2c55;color:#fff;padding:2px 8px;border-radius:4px;font-size:11px}
+.tabs{display:flex;background:#1a1a2e;border-bottom:1px solid #333;padding:0 24px;overflow-x:auto}
+.tab{padding:12px 20px;cursor:pointer;border-bottom:2px solid transparent;color:#999;font-size:14px;white-space:nowrap;transition:all .2s}
+.tab:hover{color:#fff}
+.tab.active{color:#fe2c55;border-bottom-color:#fe2c55}
+.content{padding:24px;max-width:1200px;margin:0 auto}
+.panel{display:none}
+.panel.active{display:block}
+.card{background:#1e1e2e;border:1px solid #333;border-radius:8px;padding:20px;margin-bottom:16px}
+.card h3{margin-bottom:12px;color:#fff}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;margin-bottom:4px;color:#aaa;font-size:13px}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:10px 12px;background:#2a2a3e;border:1px solid #444;border-radius:6px;color:#fff;font-size:14px;outline:none}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:#fe2c55}
+.form-group textarea{min-height:80px;resize:vertical}
+.btn{padding:10px 18px;border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:500;transition:all .2s}
+.btn-primary{background:#fe2c55;color:#fff}
+.btn-primary:hover{background:#e0264d}
+.btn-secondary{background:#333;color:#fff}
+.btn-secondary:hover{background:#444}
+.btn-danger{background:#dc3545;color:#fff}
+.btn-danger:hover{background:#c82333}
+.btn-success{background:#28a745;color:#fff}
+.btn-sm{padding:6px 12px;font-size:12px}
+.btn-group{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid #333;font-size:13px}
+th{color:#999;font-weight:500;background:#1a1a2e}
+.status{padding:2px 8px;border-radius:4px;font-size:11px;font-weight:500}
+.status-active{background:#28a74533;color:#28a745}
+.status-paused{background:#ffc10733;color:#ffc107}
+.status-failed{background:#dc354533;color:#dc3545}
+.status-running{background:#17a2b833;color:#17a2b8}
+.status-completed{background:#28a74533;color:#28a745}
+.status-pending{background:#6c757d33;color:#6c757d}
+.status-scheduled{background:#6f42c133;color:#6f42c1}
+.status-needs_attention{background:#fd7e1433;color:#fd7e14}
+.status-cancelled{background:#6c757d33;color:#6c757d}
+.toast{position:fixed;top:20px;right:20px;padding:12px 20px;border-radius:6px;color:#fff;font-size:14px;z-index:9999;animation:slideIn .3s ease}
+.toast-success{background:#28a745}
+.toast-error{background:#dc3545}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:768px){.grid-2{grid-template-columns:1fr}}
+.empty-state{text-align:center;padding:40px;color:#666}
+.filter-bar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.filter-bar select{padding:6px 12px;background:#2a2a3e;border:1px solid #444;border-radius:4px;color:#fff;font-size:13px}
+.modal-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);z-index:1000;justify-content:center;align-items:center}
+.modal-overlay.active{display:flex}
+.modal{background:#1e1e2e;border:1px solid #333;border-radius:8px;padding:24px;width:90%;max-width:500px;max-height:80vh;overflow-y:auto}
+.modal h3{margin-bottom:16px}
+.modal .close{float:right;cursor:pointer;font-size:20px;color:#999}
+.modal .close:hover{color:#fff}
+.checkbox-list{max-height:150px;overflow-y:auto;border:1px solid #444;border-radius:4px;padding:8px}
+.checkbox-list label{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px;cursor:pointer}
+.refresh-btn{margin-left:auto;font-size:12px}
+</style>
+</head>
+<body>
+<div class="header">
+<h1>TikTok Auto Commenter</h1>
+<span class="badge">v1.0</span>
+</div>
+<div class="tabs">
+<div class="tab active" data-tab="accounts">Accounts</div>
+<div class="tab" data-tab="comments">Post Comments</div>
+<div class="tab" data-tab="jobs">Jobs Log</div>
+<div class="tab" data-tab="scheduler">Scheduler</div>
+<div class="tab" data-tab="settings">Settings</div>
+</div>
+<div class="content" id="app"></div>
+<div class="modal-overlay" id="modalOverlay">
+<div class="modal" id="modalContent"></div>
+</div>
+<script>
+const API = '';
+let currentTab = 'accounts';
+let accounts = [];
+let jobs = [];
+
+// Tab switching
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    currentTab = tab.dataset.tab;
+    render();
+  });
+});
+
+function toast(msg, type='success') {
+  const el = document.createElement('div');
+  el.className = `toast toast-${type}`;
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+async function api(path, opts={}) {
+  const res = await fetch(API + path, {
+    headers: {'Content-Type':'application/json'}, ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  return res.json();
+}
+
+async function loadAccounts() {
+  const r = await api('/api/accounts');
+  if (r.success) accounts = r.accounts;
+}
+
+async function loadJobs() {
+  const r = await api('/api/jobs');
+  if (r.success) jobs = r.jobs;
+}
+
+function render() {
+  const app = document.getElementById('app');
+  switch(currentTab) {
+    case 'accounts': renderAccounts(app); break;
+    case 'comments': renderComments(app); break;
+    case 'jobs': renderJobs(app); break;
+    case 'scheduler': renderScheduler(app); break;
+    case 'settings': renderSettings(app); break;
+  }
+}
+
+function renderAccounts(el) {
+  el.innerHTML = `
+    <div class="card">
+      <h3>Add Account</h3>
+      <div class="grid-2">
+        <div class="form-group"><label>Username</label><input id="acc-user" placeholder="TikTok username"></div>
+        <div class="form-group"><label>Login Method</label>
+          <select id="acc-method" onchange="toggleCredFields()">
+            <option value="cookie">Cookie (EditThisCookie JSON)</option>
+            <option value="credential">Credential (Username + Password)</option>
+            <option value="session_token">Session Token (sessionid)</option>
+          </select>
+        </div>
+      </div>
+      <div id="cred-fields"></div>
+      <div class="grid-2">
+        <div class="form-group"><label>Proxy (host:port:user:pass)</label><input id="acc-proxy" placeholder="proxy.example.com:8080:user:pass"></div>
+        <div class="form-group"><label>Geo Code</label>
+          <select id="acc-geo">
+            <option value="US">US (New York)</option><option value="US-West">US (West)</option>
+            <option value="UK">UK</option><option value="DE">Germany</option>
+            <option value="FR">France</option><option value="JP">Japan</option>
+            <option value="BR">Brazil</option><option value="IN">India</option>
+            <option value="AU">Australia</option><option value="CA">Canada</option>
+          </select>
+        </div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="addAccount()">Add Account</button>
+        <button class="btn btn-secondary" onclick="testProxyField()">Test Proxy</button>
+      </div>
+    </div>
+    <div class="card">
+      <div style="display:flex;align-items:center"><h3>Accounts (${accounts.length})</h3><button class="btn btn-sm btn-secondary refresh-btn" onclick="refreshAccounts()">Refresh</button></div>
+      ${accounts.length === 0 ? '<div class="empty-state">No accounts added yet</div>' : `
+      <table><thead><tr><th>Username</th><th>Method</th><th>Proxy</th><th>Status</th><th>Comments</th><th>Actions</th></tr></thead><tbody>
+      ${accounts.map(a => `<tr>
+        <td>${a.username}</td><td>${a.loginMethod}</td><td style="font-size:11px">${a.proxy}</td>
+        <td><span class="status status-${a.status}">${a.status}</span></td>
+        <td>${a.commentCount||0}</td>
+        <td><button class="btn btn-sm btn-secondary" onclick="testAccount('${a.id}')">Test</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteAccount('${a.id}')">Del</button>
+        ${a.status==='paused'?`<button class="btn btn-sm btn-success" onclick="unpause('${a.id}')">Unpause</button>`:''}
+        </td></tr>`).join('')}
+      </tbody></table>`}
+    </div>`;
+  toggleCredFields();
+}
+
+function toggleCredFields() {
+  const method = document.getElementById('acc-method')?.value;
+  const el = document.getElementById('cred-fields');
+  if (!el) return;
+  if (method === 'cookie') {
+    el.innerHTML = '<div class="form-group"><label>Cookies JSON (EditThisCookie export)</label><textarea id="acc-cookies" placeholder=\'[{"name":"sessionid","value":"...","domain":".tiktok.com"}]\'></textarea></div>';
+  } else if (method === 'credential') {
+    el.innerHTML = '<div class="grid-2"><div class="form-group"><label>Email/Phone</label><input id="acc-cred-user" placeholder="email@example.com"></div><div class="form-group"><label>Password</label><input id="acc-cred-pass" type="password" placeholder="password"></div></div>';
+  } else {
+    el.innerHTML = '<div class="form-group"><label>Session ID Value</label><input id="acc-session" placeholder="Paste raw sessionid value"></div>';
+  }
+}
+
+async function addAccount() {
+  const username = document.getElementById('acc-user').value;
+  const method = document.getElementById('acc-method').value;
+  const proxy = document.getElementById('acc-proxy').value;
+  const geo = document.getElementById('acc-geo').value;
+  let credentials = {};
+  if (method === 'cookie') {
+    try { credentials = { cookies: JSON.parse(document.getElementById('acc-cookies').value) }; }
+    catch(e) { return toast('Invalid JSON for cookies','error'); }
+  } else if (method === 'credential') {
+    credentials = { username: document.getElementById('acc-cred-user').value, password: document.getElementById('acc-cred-pass').value };
+  } else {
+    credentials = { sessionId: document.getElementById('acc-session').value };
+  }
+  if (!username || !proxy) return toast('Username and proxy required','error');
+  const r = await api('/api/accounts', { method:'POST', body:{ username, loginMethod:method, credentials, proxy, geoCode:geo }});
+  if (r.success) { toast('Account added!'); await loadAccounts(); render(); }
+  else toast(r.error,'error');
+}
+
+async function deleteAccount(id) {
+  if (!confirm('Delete this account?')) return;
+  const r = await api(`/api/accounts/${id}`, { method:'DELETE' });
+  if (r.success) { toast('Deleted'); await loadAccounts(); render(); }
+  else toast(r.error,'error');
+}
+
+async function testAccount(id) {
+  toast('Testing connection...'); 
+  const r = await api(`/api/accounts/${id}/test`, { method:'POST' });
+  toast(r.message, r.success?'success':'error');
+}
+
+async function unpause(id) {
+  await api(`/api/accounts/${id}/unpause`, { method:'POST' });
+  await loadAccounts(); render(); toast('Account unpaused');
+}
+
+async function testProxyField() {
+  const proxy = document.getElementById('acc-proxy').value;
+  if (!proxy) return toast('Enter proxy first','error');
+  toast('Testing proxy...');
+  const r = await api('/api/accounts/test-proxy', { method:'POST', body:{proxy} });
+  toast(r.message, r.success?'success':'error');
+}
+
+async function refreshAccounts() { await loadAccounts(); render(); }
+
+function renderComments(el) {
+  el.innerHTML = `
+    <div class="card">
+      <h3>Post Comments</h3>
+      <div class="form-group"><label>Video URL</label><input id="cmt-url" placeholder="https://www.tiktok.com/@user/video/1234567890"></div>
+      <div class="form-group"><label>Comments (one per line)</label><textarea id="cmt-list" rows="6" placeholder="Great video!\nLove this content!\nAmazing work!"></textarea></div>
+      <div class="form-group"><label>Select Accounts</label>
+        <div class="checkbox-list" id="cmt-accounts">
+          ${accounts.map(a => `<label><input type="checkbox" value="${a.id}" ${a.status==='active'?'checked':''}> ${a.username} <span class="status status-${a.status}">${a.status}</span></label>`).join('')}
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group"><label>Min Delay (seconds)</label><input id="cmt-min" type="number" value="5" min="1"></div>
+        <div class="form-group"><label>Max Delay (seconds)</label><input id="cmt-max" type="number" value="60" min="5"></div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="submitCommentJob()">Start Posting</button>
+      </div>
+    </div>`;
+}
+
+async function submitCommentJob() {
+  const videoUrl = document.getElementById('cmt-url').value;
+  const commentsRaw = document.getElementById('cmt-list').value;
+  const comments = commentsRaw.split('\n').map(c=>c.trim()).filter(c=>c);
+  const checked = document.querySelectorAll('#cmt-accounts input:checked');
+  const accountIds = Array.from(checked).map(c=>c.value);
+  const minDelay = parseInt(document.getElementById('cmt-min').value)||5;
+  const maxDelay = parseInt(document.getElementById('cmt-max').value)||60;
+  if (!videoUrl) return toast('Video URL required','error');
+  if (comments.length===0) return toast('Add at least one comment','error');
+  if (accountIds.length===0) return toast('Select at least one account','error');
+  const r = await api('/api/jobs', { method:'POST', body:{ videoUrl, comments, accountIds, minDelay, maxDelay }});
+  if (r.success) { toast('Job created & queued!'); currentTab='jobs'; document.querySelectorAll('.tab').forEach(t=>{t.classList.remove('active');if(t.dataset.tab==='jobs')t.classList.add('active')}); await loadJobs(); render(); }
+  else toast(r.error,'error');
+}
+
+function renderJobs(el) {
+  el.innerHTML = `
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <h3>Jobs Log</h3>
+        <div class="filter-bar">
+          <select id="job-filter" onchange="filterJobs()">
+            <option value="">All</option><option value="running">Running</option>
+            <option value="completed">Completed</option><option value="failed">Failed</option>
+            <option value="pending">Pending</option><option value="scheduled">Scheduled</option>
+          </select>
+        </div>
+        <button class="btn btn-sm btn-secondary refresh-btn" onclick="refreshJobs()">Refresh</button>
+      </div>
+      ${jobs.length===0?'<div class="empty-state">No jobs yet</div>':`
+      <table><thead><tr><th>Video</th><th>Comments</th><th>Progress</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead><tbody>
+      ${jobs.slice().reverse().map(j=>`<tr>
+        <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${j.videoUrl}">${j.videoUrl.substring(0,40)}...</td>
+        <td>${j.totalComments}</td>
+        <td>${j.currentIndex||0}/${j.totalComments}</td>
+        <td><span class="status status-${j.status}">${j.status}</span></td>
+        <td style="font-size:11px">${new Date(j.createdAt).toLocaleString()}</td>
+        <td>
+          ${j.status==='failed'?`<button class="btn btn-sm btn-primary" onclick="retryJob('${j.id}')">Retry</button>`:''}
+          ${['pending','running','scheduled'].includes(j.status)?`<button class="btn btn-sm btn-danger" onclick="cancelJobAction('${j.id}')">Cancel</button>`:''}
+          <button class="btn btn-sm btn-secondary" onclick="viewJobDetails('${j.id}')">View</button>
+        </td></tr>`).join('')}
+      </tbody></table>`}
+    </div>`;
+}
+
+async function filterJobs() {
+  const status = document.getElementById('job-filter').value;
+  const r = await api(`/api/jobs${status?'?status='+status:''}`);
+  if (r.success) { jobs = r.jobs; renderJobs(document.getElementById('app')); }
+}
+
+async function refreshJobs() { await loadJobs(); render(); }
+async function retryJob(id) { await api(`/api/jobs/${id}/retry`,{method:'POST'}); toast('Retrying...'); await loadJobs(); render(); }
+async function cancelJobAction(id) { await api(`/api/jobs/${id}/cancel`,{method:'POST'}); toast('Cancelled'); await loadJobs(); render(); }
+
+function viewJobDetails(id) {
+  const job = jobs.find(j=>j.id===id);
+  if (!job) return;
+  const modal = document.getElementById('modalContent');
+  modal.innerHTML = `<span class="close" onclick="closeModal()">&times;</span>
+    <h3>Job Details</h3>
+    <p><strong>Video:</strong> ${job.videoUrl}</p>
+    <p><strong>Status:</strong> <span class="status status-${job.status}">${job.status}</span></p>
+    <p><strong>Progress:</strong> ${job.currentIndex||0}/${job.totalComments}</p>
+    <p><strong>Created:</strong> ${new Date(job.createdAt).toLocaleString()}</p>
+    ${job.error?`<p><strong>Error:</strong> ${job.error}</p>`:''}
+    ${job.results&&job.results.length?`<h4 style="margin-top:12px">Results:</h4>
+    <table><thead><tr><th>#</th><th>Comment</th><th>Status</th><th>Message</th></tr></thead><tbody>
+    ${job.results.map((r,i)=>`<tr><td>${i+1}</td><td>${r.comment||''}</td><td><span class="status status-${r.success?'completed':'failed'}">${r.success?'OK':'FAIL'}</span></td><td style="font-size:11px">${r.message||''}</td></tr>`).join('')}
+    </tbody></table>`:''}`;
+  document.getElementById('modalOverlay').classList.add('active');
+}
+
+function closeModal() { document.getElementById('modalOverlay').classList.remove('active'); }
+document.getElementById('modalOverlay').addEventListener('click', e => { if(e.target===e.currentTarget) closeModal(); });
+
+function renderScheduler(el) {
+  el.innerHTML = `
+    <div class="card">
+      <h3>Schedule a Job</h3>
+      <div class="form-group"><label>Video URL</label><input id="sch-url" placeholder="https://www.tiktok.com/@user/video/1234567890"></div>
+      <div class="form-group"><label>Comments (one per line)</label><textarea id="sch-list" rows="4" placeholder="Comment 1\nComment 2"></textarea></div>
+      <div class="form-group"><label>Select Accounts</label>
+        <div class="checkbox-list" id="sch-accounts">
+          ${accounts.map(a=>`<label><input type="checkbox" value="${a.id}" ${a.status==='active'?'checked':''}> ${a.username}</label>`).join('')}
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group"><label>Schedule Date & Time</label><input id="sch-datetime" type="datetime-local"></div>
+        <div class="form-group"><label>Min/Max Delay (sec)</label><div style="display:flex;gap:8px"><input id="sch-min" type="number" value="5" style="width:50%"><input id="sch-max" type="number" value="60" style="width:50%"></div></div>
+      </div>
+      <div class="btn-group"><button class="btn btn-primary" onclick="scheduleJob()">Schedule Job</button></div>
+    </div>
+    <div class="card"><h3>Scheduled Jobs</h3><div id="sch-list-display"></div></div>`;
+  loadScheduled();
+}
+
+async function loadScheduled() {
+  const r = await api('/api/scheduler');
+  const el = document.getElementById('sch-list-display');
+  if (!el) return;
+  if (!r.success || !r.scheduled || r.scheduled.length===0) { el.innerHTML='<div class="empty-state">No scheduled jobs</div>'; return; }
+  el.innerHTML = `<table><thead><tr><th>Video</th><th>Comments</th><th>Scheduled For</th></tr></thead><tbody>
+    ${r.scheduled.map(s=>`<tr><td style="max-width:200px;overflow:hidden;text-overflow:ellipsis">${s.videoUrl.substring(0,40)}</td><td>${s.commentCount}</td><td>${new Date(s.scheduledAt).toLocaleString()}</td></tr>`).join('')}
+  </tbody></table>`;
+}
+
+async function scheduleJob() {
+  const videoUrl = document.getElementById('sch-url').value;
+  const comments = document.getElementById('sch-list').value.split('\n').map(c=>c.trim()).filter(c=>c);
+  const checked = document.querySelectorAll('#sch-accounts input:checked');
+  const accountIds = Array.from(checked).map(c=>c.value);
+  const scheduledAt = document.getElementById('sch-datetime').value;
+  const minDelay = parseInt(document.getElementById('sch-min').value)||5;
+  const maxDelay = parseInt(document.getElementById('sch-max').value)||60;
+  if (!videoUrl||!comments.length||!accountIds.length||!scheduledAt) return toast('Fill all fields','error');
+  const r = await api('/api/scheduler', { method:'POST', body:{ videoUrl, comments, accountIds, minDelay, maxDelay, scheduledAt: new Date(scheduledAt).toISOString() }});
+  if (r.success) { toast('Job scheduled!'); loadScheduled(); }
+  else toast(r.error,'error');
+}
+
+function renderSettings(el) {
+  el.innerHTML = `<div class="card"><h3>Settings</h3><p style="color:#666">Loading...</p></div>`;
+  loadSettings(el);
+}
+
+async function loadSettings(el) {
+  const r = await api('/api/settings');
+  const s = r.settings || {};
+  el.innerHTML = `
+    <div class="card">
+      <h3>Settings</h3>
+      <div class="grid-2">
+        <div class="form-group"><label>Min Comment Delay (sec)</label><input id="set-min" type="number" value="${s.minDelay||5}"></div>
+        <div class="form-group"><label>Max Comment Delay (sec)</label><input id="set-max" type="number" value="${s.maxDelay||60}"></div>
+        <div class="form-group"><label>Max Comments/Hour</label><input id="set-maxhr" type="number" value="${s.maxCommentsPerHour||10}"></div>
+        <div class="form-group"><label>Pause Duration (min)</label><input id="set-pause" type="number" value="${s.pauseDurationMinutes||30}"></div>
+        <div class="form-group"><label>Max Retries</label><input id="set-retries" type="number" value="${s.maxRetries||3}"></div>
+      </div>
+      <h4 style="margin:16px 0 8px">CAPTCHA API Keys</h4>
+      <div class="grid-2">
+        <div class="form-group"><label>SadCaptcha API Key</label><input id="set-sad" type="password" value="${s.sadcaptchaApiKey||''}" placeholder="Enter SadCaptcha key"></div>
+        <div class="form-group"><label>Capsolver API Key</label><input id="set-cap" type="password" value="${s.capsolverApiKey||''}" placeholder="Enter Capsolver key"></div>
+      </div>
+      <div class="btn-group"><button class="btn btn-primary" onclick="saveSettings()">Save Settings</button></div>
+    </div>`;
+}
+
+async function saveSettings() {
+  const settings = {
+    minDelay: parseInt(document.getElementById('set-min').value),
+    maxDelay: parseInt(document.getElementById('set-max').value),
+    maxCommentsPerHour: parseInt(document.getElementById('set-maxhr').value),
+    pauseDurationMinutes: parseInt(document.getElementById('set-pause').value),
+    maxRetries: parseInt(document.getElementById('set-retries').value),
+    sadcaptchaApiKey: document.getElementById('set-sad').value,
+    capsolverApiKey: document.getElementById('set-cap').value
+  };
+  const r = await api('/api/settings', { method:'PUT', body: settings });
+  if (r.success) toast('Settings saved!'); else toast(r.error,'error');
+}
+
+// Auto-refresh jobs every 5s when on jobs tab
+setInterval(() => { if (currentTab==='jobs') { loadJobs().then(()=>renderJobs(document.getElementById('app'))); } }, 5000);
+
+// Initial load
+(async () => { await loadAccounts(); await loadJobs(); render(); })();
+</script>
+</body>
+</html>

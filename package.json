@@ -1,0 +1,40 @@
+{
+  "name": "tiktok-auto-commenter",
+  "version": "1.0.0",
+  "description": "Automated TikTok comment manager with multi-account support, anti-detection, CAPTCHA solving, and web dashboard",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "setup": "npx playwright install chromium"
+  },
+  "keywords": [
+    "tiktok",
+    "automation",
+    "playwright",
+    "stealth",
+    "comments"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "playwright-extra": "^4.3.6",
+    "puppeteer-extra-plugin-stealth": "^2.11.2",
+    "playwright": "^1.40.0",
+    "express": "^4.18.2",
+    "dotenv": "^16.3.1",
+    "p-queue": "^7.4.1",
+    "node-cron": "^3.0.3",
+    "node-notifier": "^10.0.1",
+    "crypto-js": "^4.2.0",
+    "uuid": "^9.0.0",
+    "axios": "^1.6.2",
+    "cors": "^2.8.5",
+    "body-parser": "^1.20.2",
+    "ws": "^8.14.2"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  },
+  "type": "module"
+}
