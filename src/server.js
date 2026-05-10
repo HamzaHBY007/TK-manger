@@ -9,7 +9,8 @@ import {
   getAccount,
   getAllAccounts,
   updateAccount,
-  testAccountConnection
+  testAccountConnection,
+  reloginWithCredentials
 } from './modules/accountManager.js';
 import {
   createJob,
@@ -153,6 +154,16 @@ app.post('/api/accounts/:id/unpause', (req, res) => {
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Re-login with credentials (clears saved cookies and runs fresh credential login)
+app.post('/api/accounts/:id/relogin', async (req, res) => {
+  try {
+    const result = await reloginWithCredentials(req.params.id);
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
   }
 });
 

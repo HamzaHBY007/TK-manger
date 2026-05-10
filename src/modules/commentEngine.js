@@ -60,10 +60,10 @@ async function postComment(options) {
     context = browserResult.context;
     page = browserResult.page;
 
-    // Perform login
-    const loginSuccess = await performLogin(account, page, context);
-    if (!loginSuccess) {
-      return { success: false, message: 'Login failed', error: 'LOGIN_FAILED' };
+    // Perform login — now returns { success, message } with specific failure reasons
+    const loginResult = await performLogin(account, page, context);
+    if (!loginResult.success) {
+      return { success: false, message: loginResult.message, error: 'LOGIN_FAILED' };
     }
 
     // Check for CAPTCHA after login
