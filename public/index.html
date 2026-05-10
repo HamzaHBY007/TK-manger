@@ -179,6 +179,7 @@ function renderAccounts(el) {
         <td><button class="btn btn-sm btn-secondary" onclick="testAccount('${a.id}')">Test</button>
         <button class="btn btn-sm btn-danger" onclick="deleteAccount('${a.id}')">Del</button>
         ${a.status==='paused'?`<button class="btn btn-sm btn-success" onclick="unpause('${a.id}')">Unpause</button>`:''}
+        ${a.loginMethod==='credential'?`<button class="btn btn-sm btn-primary" onclick="reloginAccount('${a.id}')" title="Clear saved cookies and run a fresh credential login">Re-login</button>`:''}
         </td></tr>`).join('')}
       </tbody></table>`}
     </div>`;
@@ -234,6 +235,14 @@ async function testAccount(id) {
 async function unpause(id) {
   await api(`/api/accounts/${id}/unpause`, { method:'POST' });
   await loadAccounts(); render(); toast('Account unpaused');
+}
+
+async function reloginAccount(id) {
+  if (!confirm('This will clear saved cookies and perform a fresh credential login. Continue?')) return;
+  toast('Re-logging in with credentials...');
+  const r = await api(`/api/accounts/${id}/relogin`, { method:'POST' });
+  toast(r.message, r.success?'success':'error');
+  await loadAccounts(); render();
 }
 
 async function testProxyField() {
